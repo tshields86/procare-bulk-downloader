@@ -12,13 +12,12 @@ server, no account, and no third party involved.
 
 ## Why this exists
 
-The Procare parent app's normal photo/activity feed only surfaces roughly the
-**last ~13 months** of media. If your child started daycare before that, the
-earlier photos seem to be gone — but they're not. The website's **gallery**
-uses different endpoints (`/api/web/parent/photos/` and
-`/api/web/parent/videos/`) that still have the full history. This tool uses
-those endpoints and walks your whole date range month by month, so you can pull
-everything — photos *and* videos — back to day one.
+Procare has no built-in way to download your media in bulk — you can only save
+photos and videos one at a time through the app or website, which is miserable
+when you have months or years of them. This tool automates that: it talks to
+the same gallery endpoints the website uses (`/api/web/parent/photos/` and
+`/api/web/parent/videos/`) and walks your whole date range month by month, so
+you can pull everything — photos *and* videos — in one go.
 
 ---
 
@@ -57,15 +56,17 @@ everything — photos *and* videos — back to day one.
 
 ## How to use it (bookmarklet method)
 
-Once you've pushed this repo to GitHub, you can run it in one click via
-[jsDelivr](https://www.jsdelivr.com/), which serves the raw file from your repo.
+Prefer one click over pasting into the console each time? Make a bookmark that
+loads the script via [jsDelivr](https://www.jsdelivr.com/), which serves the
+raw file straight from this GitHub repo.
 
-Create a new bookmark whose **URL** is the following (replace
-`YOUR_USERNAME` and, if you renamed it, the repo name):
+Create a new bookmark whose **URL** is exactly:
 
 ```
-javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/YOUR_USERNAME/procare-bulk-downloader@main/procare-downloader.js';document.body.appendChild(s);})();
+javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/tshields86/procare-bulk-downloader@main/procare-downloader.js';document.body.appendChild(s);})();
 ```
+
+(If you fork this under a different account, swap `tshields86` for your username.)
 
 Then: log into Procare, click the bookmark, and the panel appears. (jsDelivr
 caches files for up to 24h; add `@<commit-sha>` instead of `@main` to pin or
