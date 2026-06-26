@@ -45,9 +45,8 @@ you can pull everything — photos *and* videos — in one go.
    file, paste it into the console, and press `Enter`.
 5. A **Procare Bulk Downloader** panel appears in the top-right corner.
 6. Pick your **From** and **To** dates, choose **Media** (Photos & Videos by
-   default), then click **Download**. (**From** defaults to 2020 to catch
-   everything; setting it near your child's start month skips empty months and
-   runs faster.)
+   default), then click **Download**. (**From** defaults to 2024; set it to your
+   child's start month to catch everything, or to skip empty months for speed.)
 7. When Chrome asks to *“Download multiple files,”* click **Allow**.
 8. Wait for `Done!`. Files land in your normal Downloads folder.
 
