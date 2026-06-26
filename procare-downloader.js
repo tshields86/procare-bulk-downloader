@@ -97,11 +97,19 @@
     };
 
     // ---------------------------------------------------------------------
-    // Photo collection (the /photos endpoint the website actually uses)
+    // Media collection (the /photos and /videos endpoints the website uses)
     // ---------------------------------------------------------------------
 
-    /** Fetch every photo/video in one date window, paging until complete. */
-    const fetchPhotosWindow = async (from, to, token) => {
+    // Photos and videos live on parallel endpoints with identical paging and
+    // filter shapes — only the path, filter key, and list key differ.
+    const MEDIA_KINDS = {
+        photos: { path: "photos", filterKey: "photo", listKey: "photos" },
+        videos: { path: "videos", filterKey: "video", listKey: "videos" },
+    };
+
+    /** Fetch every item of one kind in one date window, paging until complete. */
+    const fetchMediaWindow = async (kind, from, to, token) => {
+        const { path, filterKey, listKey } = MEDIA_KINDS[kind];
         const dtFrom = encodeURIComponent(`${from} 00:00`);
         const dtTo = encodeURIComponent(`${to} 23:59`);
         let page = 1;
@@ -109,15 +117,15 @@
 
         while (true) {
             if (state.cancelled) break;
-            const url = `https://${apiHost()}/api/web/parent/photos/?page=${page}` +
-                `&filters%5Bphoto%5D%5Bdatetime_from%5D=${dtFrom}` +
-                `&filters%5Bphoto%5D%5Bdatetime_to%5D=${dtTo}`;
+            const url = `https://${apiHost()}/api/web/parent/${path}/?page=${page}` +
+                `&filters%5B${filterKey}%5D%5Bdatetime_from%5D=${dtFrom}` +
+                `&filters%5B${filterKey}%5D%5Bdatetime_to%5D=${dtTo}`;
 
             const resp = await apiGet(url, token);
-            const photos = resp.photos || [];
-            if (photos.length === 0) break;
+            const items = resp[listKey] || [];
+            if (items.length === 0) break;
 
-            all = all.concat(photos);
+            all = all.concat(items);
             if (resp.total && all.length >= resp.total) break;
             page++;
             await sleep(CONFIG.requestDelayMs);
@@ -125,8 +133,8 @@
         return all;
     };
 
-    /** Collect all photos across the range, month by month, deduped by id. */
-    const collectPhotos = async (startDate, endDate, token, onProgress) => {
+    /** Collect all requested media kinds across the range, deduped by id. */
+    const collectMedia = async (kinds, startDate, endDate, token, onProgress) => {
         const windows = buildMonthWindows(startDate, endDate);
         const seen = new Set();
         const collected = [];
@@ -135,11 +143,14 @@
             if (state.cancelled) break;
             const w = windows[i];
             onProgress(`Scanning ${w.from.slice(0, 7)} (${i + 1}/${windows.length})…`);
-            const photos = await fetchPhotosWindow(w.from, w.to, token);
-            for (const p of photos) {
-                if (!seen.has(p.id)) {
-                    seen.add(p.id);
-                    collected.push(p);
+            for (const kind of kinds) {
+                if (state.cancelled) break;
+                const items = await fetchMediaWindow(kind, w.from, w.to, token);
+                for (const it of items) {
+                    if (!seen.has(it.id)) {
+                        seen.add(it.id);
+                        collected.push(it);
+                    }
                 }
             }
             onProgress(`Found ${collected.length} files so far…`);
@@ -270,7 +281,7 @@
             .ppd-row{display:flex;gap:10px;margin-bottom:10px}
             .ppd-field{flex:1;display:flex;flex-direction:column;gap:4px}
             .ppd-field label{font-size:11px;color:#586069;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
-            .ppd-field input{padding:7px 8px;border:1px solid #d1d5da;border-radius:7px;font-size:13px}
+            .ppd-field input,.ppd-field select{padding:7px 8px;border:1px solid #d1d5da;border-radius:7px;font-size:13px;background:#fff}
             .ppd-opts{display:flex;align-items:center;gap:6px;margin-bottom:12px;color:#586069;font-size:12px}
             .ppd-btns{display:flex;gap:8px}
             .ppd-btn{flex:1;padding:9px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
@@ -300,6 +311,16 @@
                 <input type="date" id="ppd-to">
               </div>
             </div>
+            <div class="ppd-row">
+              <div class="ppd-field">
+                <label>Media</label>
+                <select id="ppd-kind">
+                  <option value="both" selected>Photos &amp; Videos</option>
+                  <option value="photos">Photos only</option>
+                  <option value="videos">Videos only</option>
+                </select>
+              </div>
+            </div>
             <label class="ppd-opts">
               <input type="checkbox" id="ppd-manifest" checked>
               Also save a JSON manifest
@@ -318,6 +339,7 @@
         els = {
             from: panel.querySelector("#ppd-from"),
             to: panel.querySelector("#ppd-to"),
+            kind: panel.querySelector("#ppd-kind"),
             manifest: panel.querySelector("#ppd-manifest"),
             go: panel.querySelector("#ppd-go"),
             cancel: panel.querySelector("#ppd-cancel"),
@@ -363,16 +385,18 @@
         els.log.innerHTML = "";
         setBar(0);
 
+        const kinds = els.kind.value === "both" ? ["photos", "videos"] : [els.kind.value];
+
         try {
-            log(`Collecting photos from ${startDate} to ${endDate}…`);
-            const photos = await collectPhotos(startDate, endDate, token, setStatus);
+            log(`Collecting ${kinds.join(" + ")} from ${startDate} to ${endDate}…`);
+            const photos = await collectMedia(kinds, startDate, endDate, token, setStatus);
 
             if (state.cancelled) {
                 setStatus(`Cancelled. Found ${photos.length} files (not downloaded).`);
                 return;
             }
             if (photos.length === 0) {
-                setStatus("No photos found in that range.");
+                setStatus("No media found in that range.");
                 log("Nothing to download.", "warn");
                 return;
             }

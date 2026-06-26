@@ -15,16 +15,18 @@ server, no account, and no third party involved.
 The Procare parent app's normal photo/activity feed only surfaces roughly the
 **last ~13 months** of media. If your child started daycare before that, the
 earlier photos seem to be gone — but they're not. The website's **gallery**
-uses a different endpoint (`/api/web/parent/photos/`) that still has the full
-history. This tool uses that endpoint and walks your whole date range month by
-month, so you can pull everything back to day one.
+uses different endpoints (`/api/web/parent/photos/` and
+`/api/web/parent/videos/`) that still have the full history. This tool uses
+those endpoints and walks your whole date range month by month, so you can pull
+everything — photos *and* videos — back to day one.
 
 ---
 
 ## What you get
 
 - Every photo and video in the date range you choose, for **all** children on
-  your account.
+  your account. A **Media** dropdown lets you grab photos, videos, or both
+  (default) in a single run.
 - Files named so they sort chronologically: `2025-04-30_100625_ea285b53.jpg`
   (`date_time_shortid.ext`).
 - An optional `procare-manifest-YYYY-MM-DD.json` listing everything found
@@ -43,7 +45,8 @@ month, so you can pull everything back to day one.
 4. Open [`procare-downloader.js`](./procare-downloader.js), copy the **entire**
    file, paste it into the console, and press `Enter`.
 5. A **Procare Photo Downloader** panel appears in the top-right corner.
-6. Pick your **From** and **To** dates, then click **Download**.
+6. Pick your **From** and **To** dates, choose **Media** (Photos & Videos by
+   default), then click **Download**.
 7. When Chrome asks to *“Download multiple files,”* click **Allow**.
 8. Wait for `Done!`. Files land in your normal Downloads folder.
 
