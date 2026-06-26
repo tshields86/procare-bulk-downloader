@@ -1,6 +1,6 @@
 /**
- * Procare Photo Downloader
- * ------------------------
+ * Procare Bulk Downloader
+ * -----------------------
  * Bulk-downloads your children's photos and videos from the Procare parent
  * portal. Runs entirely in your browser against the same API the website uses,
  * so it can reach the full history (not just the last ~13 months).
@@ -297,7 +297,7 @@
               background:#fafbfc;border:1px solid #eef0f2;border-radius:7px;padding:8px}
           </style>
           <div class="ppd-head">
-            <h1>Procare Photo Downloader</h1>
+            <h1>Procare Bulk Downloader</h1>
             <button class="ppd-x" id="ppd-close" title="Close">&times;</button>
           </div>
           <div class="ppd-body">

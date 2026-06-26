@@ -1,4 +1,4 @@
-# Procare Photo Downloader
+# Procare Bulk Downloader
 
 Bulk-download all of your children's photos and videos from the
 [Procare](https://www.procareconnect.com/) parent portal — including older
@@ -44,7 +44,7 @@ everything — photos *and* videos — back to day one.
 3. If Chrome warns about pasting, type `allow pasting` and press `Enter`.
 4. Open [`procare-downloader.js`](./procare-downloader.js), copy the **entire**
    file, paste it into the console, and press `Enter`.
-5. A **Procare Photo Downloader** panel appears in the top-right corner.
+5. A **Procare Bulk Downloader** panel appears in the top-right corner.
 6. Pick your **From** and **To** dates, choose **Media** (Photos & Videos by
    default), then click **Download**.
 7. When Chrome asks to *“Download multiple files,”* click **Allow**.
@@ -64,7 +64,7 @@ Create a new bookmark whose **URL** is the following (replace
 `YOUR_USERNAME` and, if you renamed it, the repo name):
 
 ```
-javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/YOUR_USERNAME/procare-photo-downloader@main/procare-downloader.js';document.body.appendChild(s);})();
+javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/YOUR_USERNAME/procare-bulk-downloader@main/procare-downloader.js';document.body.appendChild(s);})();
 ```
 
 Then: log into Procare, click the bookmark, and the panel appears. (jsDelivr
