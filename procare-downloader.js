@@ -27,13 +27,15 @@
         concurrency: 3,         // How many files to download in parallel.
         requestDelayMs: 300,    // Politeness delay between API/page requests.
         maxRetries: 3,          // Retries for real (non-429) errors.
-        maxRateLimitWaits: 10,  // How many times to back off on HTTP 429 before giving up.
+        maxRateLimitWaits: 12,  // How many times to back off on HTTP 429 before giving up.
         rateLimitBaseMs: 2000,  // Initial 429 backoff; doubles each time, capped below.
         rateLimitMaxMs: 60000,  // Cap on a single 429 backoff wait.
+        maxPaceMs: 8000,        // Cap on the adaptive per-request spacing.
     };
 
-    // Shared run state so the Cancel button can interrupt a run.
-    const state = { running: false, cancelled: false };
+    // Shared run state. `nextSlot` / `paceMs` drive a global, adaptive request
+    // throttle; the Cancel button flips `cancelled`.
+    const state = { running: false, cancelled: false, nextSlot: 0, paceMs: CONFIG.requestDelayMs };
 
     // ---------------------------------------------------------------------
     // Procare API helpers
@@ -53,9 +55,24 @@
     };
 
     /**
+     * Global, adaptive request throttle. Every request reserves the next time
+     * slot, so all requests — including parallel download workers — are spaced
+     * by `state.paceMs`. That pace grows when we get rate limited and eases
+     * back down on success, letting us settle at Procare's sustainable rate
+     * instead of repeatedly slamming into the limit.
+     */
+    const reserveSlot = async () => {
+        const now = Date.now();
+        const start = Math.max(now, state.nextSlot);
+        state.nextSlot = start + state.paceMs;
+        const wait = start - now;
+        if (wait > 0) await sleep(wait);
+    };
+
+    /**
      * fetch() wrapper that survives Procare's rate limiting. On HTTP 429 it
-     * waits (honoring the server's Retry-After header when present, otherwise
-     * exponential backoff) and retries without burning the error budget. On
+     * slows the global pace, waits (honoring Retry-After when present, else
+     * exponential backoff), and retries without burning the error budget. On
      * 5xx / network errors it retries up to maxRetries. Other responses (incl.
      * 4xx) are returned as-is for the caller to inspect.
      */
@@ -65,6 +82,8 @@
 
         while (true) {
             if (state.cancelled) throw new Error("cancelled");
+
+            await reserveSlot();
 
             let res;
             try {
@@ -79,11 +98,13 @@
                 if (++rateLimitWaits > CONFIG.maxRateLimitWaits) {
                     throw new Error("rate limited (gave up after backing off)");
                 }
+                // Slow every future request so we stop tripping the limit.
+                state.paceMs = Math.min(state.paceMs * 1.5 + 200, CONFIG.maxPaceMs);
                 const retryAfter = parseFloat(res.headers.get("retry-after"));
                 const wait = Number.isFinite(retryAfter)
                     ? retryAfter * 1000
                     : Math.min(CONFIG.rateLimitBaseMs * 2 ** (rateLimitWaits - 1), CONFIG.rateLimitMaxMs);
-                log(`Rate limited by Procare — pausing ${Math.round(wait / 1000)}s (retry ${rateLimitWaits})…`, "warn");
+                log(`Rate limited — pausing ${Math.round(wait / 1000)}s (pace now ${Math.round(state.paceMs)}ms)…`, "warn");
                 await sleep(wait);
                 continue;
             }
@@ -94,6 +115,8 @@
                 continue;
             }
 
+            // Success: gently ease the pace back toward the baseline.
+            state.paceMs = Math.max(CONFIG.requestDelayMs, state.paceMs - 25);
             return res;
         }
     };
@@ -170,7 +193,6 @@
             all = all.concat(items);
             if (resp.total && all.length >= resp.total) break;
             page++;
-            await sleep(CONFIG.requestDelayMs);
         }
         return all;
     };
@@ -258,7 +280,6 @@
                 }
                 done++;
                 onProgress(done, failed, photos.length);
-                await sleep(CONFIG.requestDelayMs);
             }
         };
 
@@ -416,6 +437,8 @@
 
         state.running = true;
         state.cancelled = false;
+        state.nextSlot = 0;
+        state.paceMs = CONFIG.requestDelayMs;
         els.go.disabled = true;
         els.log.innerHTML = "";
         setBar(0);
