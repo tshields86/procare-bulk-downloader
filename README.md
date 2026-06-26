@@ -1,0 +1,113 @@
+# Procare Photo Downloader
+
+Bulk-download all of your children's photos and videos from the
+[Procare](https://www.procareconnect.com/) parent portal — including older
+media that the app's activity feed no longer shows.
+
+It runs entirely in your own browser, against the same API the Procare website
+uses, so nothing is sent anywhere except between you and Procare. There's no
+server, no account, and no third party involved.
+
+---
+
+## Why this exists
+
+The Procare parent app's normal photo/activity feed only surfaces roughly the
+**last ~13 months** of media. If your child started daycare before that, the
+earlier photos seem to be gone — but they're not. The website's **gallery**
+uses a different endpoint (`/api/web/parent/photos/`) that still has the full
+history. This tool uses that endpoint and walks your whole date range month by
+month, so you can pull everything back to day one.
+
+---
+
+## What you get
+
+- Every photo and video in the date range you choose, for **all** children on
+  your account.
+- Files named so they sort chronologically: `2025-04-30_100625_ea285b53.jpg`
+  (`date_time_shortid.ext`).
+- An optional `procare-manifest-YYYY-MM-DD.json` listing everything found
+  (handy as a record or to re-run later).
+- A small progress panel with a live log — no more guessing whether it's stuck.
+
+---
+
+## How to use it (console method — recommended)
+
+1. **Log in** to Procare in **Google Chrome**: <https://schools.procareconnect.com>
+2. Open the developer console:
+   - macOS: `Cmd` + `Option` + `J`
+   - Windows/Linux: `Ctrl` + `Shift` + `J`
+3. If Chrome warns about pasting, type `allow pasting` and press `Enter`.
+4. Open [`procare-downloader.js`](./procare-downloader.js), copy the **entire**
+   file, paste it into the console, and press `Enter`.
+5. A **Procare Photo Downloader** panel appears in the top-right corner.
+6. Pick your **From** and **To** dates, then click **Download**.
+7. When Chrome asks to *“Download multiple files,”* click **Allow**.
+8. Wait for `Done!`. Files land in your normal Downloads folder.
+
+> **Tip:** Doing one big multi-year pull works, but if you have thousands of
+> files it's gentler to grab a year at a time.
+
+---
+
+## How to use it (bookmarklet method)
+
+Once you've pushed this repo to GitHub, you can run it in one click via
+[jsDelivr](https://www.jsdelivr.com/), which serves the raw file from your repo.
+
+Create a new bookmark whose **URL** is the following (replace
+`YOUR_USERNAME` and, if you renamed it, the repo name):
+
+```
+javascript:(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/YOUR_USERNAME/procare-photo-downloader@main/procare-downloader.js';document.body.appendChild(s);})();
+```
+
+Then: log into Procare, click the bookmark, and the panel appears. (jsDelivr
+caches files for up to 24h; add `@<commit-sha>` instead of `@main` to pin or
+bust the cache.)
+
+---
+
+## Options
+
+These live at the top of `procare-downloader.js` if you want to tweak them:
+
+| Setting          | Default | What it does                                   |
+| ---------------- | ------- | ---------------------------------------------- |
+| `concurrency`    | `3`     | How many files download in parallel.           |
+| `requestDelayMs` | `150`   | Politeness delay between requests.             |
+| `maxRetries`     | `3`     | Retries for a failed page fetch or download.   |
+
+The **“Also save a JSON manifest”** checkbox in the panel is on by default.
+
+---
+
+## Troubleshooting
+
+- **“Could not find your login.”** You're not logged into Procare in this tab.
+  Log in, then re-run.
+- **Only recent photos download.** Make sure your **From** date is early enough
+  (e.g. your child's start month). The tool reads whatever range you set.
+- **Some files failed.** They're listed in the log and counted in the summary.
+  Re-run for that month — transient network/rate-limit errors usually clear.
+- **Chrome didn't ask to allow multiple downloads.** Check the download icon in
+  the toolbar; you may need to allow automatic multiple downloads for the site.
+- **Nothing happens after paste.** Confirm you're on the Procare site (not a
+  blank tab) and that the whole file was pasted.
+
+---
+
+## Privacy & safety
+
+- Runs 100% locally in your browser. Your photos and login token never leave
+  your machine except in the normal requests to Procare's own servers.
+- The included `.gitignore` excludes downloaded media and manifests so you
+  don't accidentally commit your kids' photos.
+- For your own account only. Be a good citizen: don't hammer the API.
+
+## Disclaimer
+
+Not affiliated with or endorsed by Procare. Provided as-is under the MIT
+license. Procare may change their API at any time, which could break this tool.
