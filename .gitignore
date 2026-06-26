@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
+
+# Downloaded media / manifests (never commit your kids' photos)
+downloads/
+*.json
+!package.json
+*.zip
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.mov
