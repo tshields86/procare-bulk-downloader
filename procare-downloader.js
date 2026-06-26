@@ -197,29 +197,25 @@
         return all;
     };
 
-    /** Collect all requested media kinds across the range, deduped by id. */
-    const collectMedia = async (kinds, startDate, endDate, token, onProgress) => {
-        const windows = buildMonthWindows(startDate, endDate);
-        const seen = new Set();
-        const collected = [];
-
-        for (let i = 0; i < windows.length; i++) {
+    /**
+     * Fetch the unique media items for one date window across the requested
+     * kinds. `seen` carries across windows so we never download a duplicate.
+     * Items are returned so the caller can download them right away — the
+     * media URLs are short-lived signed links, so they must be used promptly.
+     */
+    const fetchWindowItems = async (kinds, from, to, token, seen) => {
+        const items = [];
+        for (const kind of kinds) {
             if (state.cancelled) break;
-            const w = windows[i];
-            onProgress(`Scanning ${w.from.slice(0, 7)} (${i + 1}/${windows.length})…`);
-            for (const kind of kinds) {
-                if (state.cancelled) break;
-                const items = await fetchMediaWindow(kind, w.from, w.to, token);
-                for (const it of items) {
-                    if (!seen.has(it.id)) {
-                        seen.add(it.id);
-                        collected.push(it);
-                    }
+            const fetched = await fetchMediaWindow(kind, from, to, token);
+            for (const it of fetched) {
+                if (!seen.has(it.id)) {
+                    seen.add(it.id);
+                    items.push(it);
                 }
             }
-            onProgress(`Found ${collected.length} files so far…`);
         }
-        return collected;
+        return items;
     };
 
     // ---------------------------------------------------------------------
@@ -447,32 +443,53 @@
 
         try {
             log(`Collecting ${kinds.join(" + ")} from ${startDate} to ${endDate}…`);
-            const photos = await collectMedia(kinds, startDate, endDate, token, setStatus);
 
-            if (state.cancelled) {
-                setStatus(`Cancelled. Found ${photos.length} files (not downloaded).`);
-                return;
+            // Process one month at a time: fetch that month's media URLs, then
+            // download them immediately. The signed media URLs are short-lived,
+            // so collecting everything up front and downloading later causes the
+            // last files' URLs to expire (HTTP 403). Interleaving keeps each URL
+            // only seconds-to-minutes old when it's used.
+            const windows = buildMonthWindows(startDate, endDate);
+            const seen = new Set();
+            const manifest = [];
+            let totalOk = 0;
+            let totalFailed = 0;
+
+            for (let i = 0; i < windows.length; i++) {
+                if (state.cancelled) break;
+                const w = windows[i];
+                const label = w.from.slice(0, 7);
+
+                setStatus(`Scanning ${label} (${i + 1}/${windows.length})…`);
+                const items = await fetchWindowItems(kinds, w.from, w.to, token, seen);
+                manifest.push(...items);
+
+                if (items.length && !state.cancelled) {
+                    log(`${label}: ${items.length} files — downloading…`);
+                    const { done, failed } = await downloadAll(items, (d, f, total) => {
+                        setStatus(`${label} (${i + 1}/${windows.length}): ${d}/${total}` +
+                            ` — ${totalOk + (d - f)} saved${(totalFailed + f) ? `, ${totalFailed + f} failed` : ""}`);
+                    });
+                    totalOk += done - failed;
+                    totalFailed += failed;
+                }
+                setBar(((i + 1) / windows.length) * 100);
             }
-            if (photos.length === 0) {
+
+            if (manifest.length === 0) {
                 setStatus("No media found in that range.");
                 log("Nothing to download.", "warn");
                 return;
             }
 
-            log(`Found ${photos.length} files. Starting download…`, "ok");
-            if (els.manifest.checked) saveManifest(photos);
-
-            const { done, failed } = await downloadAll(photos, (d, f, total) => {
-                setBar((d / total) * 100);
-                setStatus(`Downloaded ${d}/${total}${f ? ` (${f} failed)` : ""}…`);
-            });
+            if (els.manifest.checked) saveManifest(manifest);
 
             setBar(100);
             const summary = state.cancelled
-                ? `Stopped after ${done}/${photos.length}.`
-                : `Done! ${done - failed} downloaded${failed ? `, ${failed} failed` : ""}.`;
+                ? `Stopped. ${totalOk} saved${totalFailed ? `, ${totalFailed} failed` : ""} so far.`
+                : `Done! ${totalOk} saved${totalFailed ? `, ${totalFailed} failed` : ""}.`;
             setStatus(summary);
-            log(summary, failed ? "warn" : "ok");
+            log(summary, totalFailed ? "warn" : "ok");
         } catch (err) {
             setStatus(`Error: ${err.message}`);
             log(`✗ ${err.message}`, "warn");
