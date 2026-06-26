@@ -78,11 +78,15 @@ bust the cache.)
 
 These live at the top of `procare-downloader.js` if you want to tweak them:
 
-| Setting          | Default | What it does                                   |
-| ---------------- | ------- | ---------------------------------------------- |
-| `concurrency`    | `3`     | How many files download in parallel.           |
-| `requestDelayMs` | `150`   | Politeness delay between requests.             |
-| `maxRetries`     | `3`     | Retries for a failed page fetch or download.   |
+| Setting             | Default | What it does                                          |
+| ------------------- | ------- | ----------------------------------------------------- |
+| `concurrency`       | `3`     | How many files download in parallel.                  |
+| `requestDelayMs`    | `300`   | Politeness delay between requests.                    |
+| `maxRetries`        | `3`     | Retries for real (5xx / network) errors.              |
+| `maxRateLimitWaits` | `10`    | Times to pause and retry on rate limiting (HTTP 429). |
+
+If you keep getting rate limited, raise `requestDelayMs` (e.g. `600`) and/or
+lower `concurrency` to `2` or `1`.
 
 The **“Also save a JSON manifest”** checkbox in the panel is on by default.
 
@@ -94,6 +98,9 @@ The **“Also save a JSON manifest”** checkbox in the panel is on by default.
   Log in, then re-run.
 - **Only recent photos download.** Make sure your **From** date is early enough
   (e.g. your child's start month). The tool reads whatever range you set.
+- **“Rate limited by Procare — pausing…”** Normal on big pulls. The tool waits
+  it out automatically and continues; just let it run. If it gives up, raise
+  `requestDelayMs` and lower `concurrency` (see Options) and re-run.
 - **Some files failed.** They're listed in the log and counted in the summary.
   Re-run for that month — transient network/rate-limit errors usually clear.
 - **Chrome didn't ask to allow multiple downloads.** Check the download icon in

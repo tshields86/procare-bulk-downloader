@@ -23,10 +23,13 @@
     // ---------------------------------------------------------------------
 
     const CONFIG = {
-        perPageHint: 30,      // Procare returns ~30 photos per page.
-        concurrency: 3,       // How many files to download in parallel.
-        requestDelayMs: 150,  // Politeness delay between API/page requests.
-        maxRetries: 3,        // Retries per failed download.
+        perPageHint: 30,        // Procare returns ~30 photos per page.
+        concurrency: 3,         // How many files to download in parallel.
+        requestDelayMs: 300,    // Politeness delay between API/page requests.
+        maxRetries: 3,          // Retries for real (non-429) errors.
+        maxRateLimitWaits: 10,  // How many times to back off on HTTP 429 before giving up.
+        rateLimitBaseMs: 2000,  // Initial 429 backoff; doubles each time, capped below.
+        rateLimitMaxMs: 60000,  // Cap on a single 429 backoff wait.
     };
 
     // Shared run state so the Cancel button can interrupt a run.
@@ -49,23 +52,62 @@
         }
     };
 
-    /** Authenticated GET returning parsed JSON, with a couple of retries. */
-    const apiGet = async (url, token) => {
-        for (let attempt = 1; ; attempt++) {
+    /**
+     * fetch() wrapper that survives Procare's rate limiting. On HTTP 429 it
+     * waits (honoring the server's Retry-After header when present, otherwise
+     * exponential backoff) and retries without burning the error budget. On
+     * 5xx / network errors it retries up to maxRetries. Other responses (incl.
+     * 4xx) are returned as-is for the caller to inspect.
+     */
+    const fetchWithBackoff = async (url, init) => {
+        let rateLimitWaits = 0;
+        let errorTries = 0;
+
+        while (true) {
+            if (state.cancelled) throw new Error("cancelled");
+
+            let res;
             try {
-                const res = await fetch(url, {
-                    headers: {
-                        "Accept": "application/json, text/plain, */*",
-                        "Authorization": "Bearer " + token,
-                    },
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                return await res.json();
+                res = await fetch(url, init);
             } catch (err) {
-                if (attempt >= CONFIG.maxRetries) throw err;
-                await sleep(CONFIG.requestDelayMs * attempt * 2);
+                if (++errorTries >= CONFIG.maxRetries) throw err;
+                await sleep(CONFIG.requestDelayMs * errorTries * 2);
+                continue;
             }
+
+            if (res.status === 429) {
+                if (++rateLimitWaits > CONFIG.maxRateLimitWaits) {
+                    throw new Error("rate limited (gave up after backing off)");
+                }
+                const retryAfter = parseFloat(res.headers.get("retry-after"));
+                const wait = Number.isFinite(retryAfter)
+                    ? retryAfter * 1000
+                    : Math.min(CONFIG.rateLimitBaseMs * 2 ** (rateLimitWaits - 1), CONFIG.rateLimitMaxMs);
+                log(`Rate limited by Procare — pausing ${Math.round(wait / 1000)}s (retry ${rateLimitWaits})…`, "warn");
+                await sleep(wait);
+                continue;
+            }
+
+            if (res.status >= 500) {
+                if (++errorTries >= CONFIG.maxRetries) return res;
+                await sleep(CONFIG.requestDelayMs * errorTries * 2);
+                continue;
+            }
+
+            return res;
         }
+    };
+
+    /** Authenticated GET returning parsed JSON. */
+    const apiGet = async (url, token) => {
+        const res = await fetchWithBackoff(url, {
+            headers: {
+                "Accept": "application/json, text/plain, */*",
+                "Authorization": "Bearer " + token,
+            },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
     };
 
     // ---------------------------------------------------------------------
@@ -181,29 +223,22 @@
         return `${stamp || "undated"}_${shortId}.${ext}`;
     };
 
-    /** Fetch one file and trigger a browser download, with retries. */
+    /** Fetch one file and trigger a browser download (rate-limit aware). */
     const downloadOne = async (photo) => {
         const url = mediaUrl(photo);
         if (!url) throw new Error("no media url");
         const filename = buildFilename(photo);
 
-        for (let attempt = 1; ; attempt++) {
-            try {
-                const res = await fetch(url);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const blob = await res.blob();
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(blob);
-                link.download = filename;
-                link.click();
-                URL.revokeObjectURL(link.href);
-                link.remove();
-                return;
-            } catch (err) {
-                if (attempt >= CONFIG.maxRetries) throw err;
-                await sleep(CONFIG.requestDelayMs * attempt * 2);
-            }
-        }
+        const res = await fetchWithBackoff(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const blob = await res.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        link.remove();
     };
 
     /** Download a list of photos with a small concurrency pool. */
