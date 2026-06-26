@@ -102,9 +102,11 @@ The **“Also save a JSON manifest”** checkbox in the panel is on by default.
 - **“Rate limited by Procare — pausing…”** Normal on big pulls. The tool waits
   it out automatically and continues; just let it run. If it gives up, raise
   `requestDelayMs` and lower `concurrency` (see Options) and re-run.
-- **A few files failed with 403.** That's an expired signed URL. The tool now
-  downloads month by month to keep URLs fresh, so this should be rare; if a
-  slow month still trips it, just re-run that narrower date range.
+- **A few files failed with 403.** These are almost always broken on Procare's
+  end — the signed URL it hands out points at a CDN host that rejects it, and
+  the same photos won't open on the Procare website either. They can't be
+  recovered by any tool. (The downloader fetches month by month so genuine
+  URL-expiry isn't a factor.)
 - **Some files failed.** They're listed in the log and counted in the summary.
   Re-run for that month — transient network/rate-limit errors usually clear.
 - **Chrome didn't ask to allow multiple downloads.** Check the download icon in

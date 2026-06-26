@@ -492,6 +492,11 @@
                 : `Done! ${totalOk} saved${totalFailed ? `, ${totalFailed} failed` : ""}.`;
             setStatus(summary);
             log(summary, totalFailed ? "warn" : "ok");
+            if (totalFailed) {
+                log(`${totalFailed} file(s) returned 403 and couldn't be saved. These are almost ` +
+                    `always broken on Procare's servers — they won't open on the website either — ` +
+                    `so they can't be recovered. Everything else downloaded fine.`, "warn");
+            }
         } catch (err) {
             setStatus(`Error: ${err.message}`);
             log(`✗ ${err.message}`, "warn");
