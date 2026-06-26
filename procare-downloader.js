@@ -356,7 +356,7 @@
             <div class="ppd-row">
               <div class="ppd-field">
                 <label>From</label>
-                <input type="date" id="ppd-from" value="2024-01-01">
+                <input type="date" id="ppd-from" value="2020-01-01">
               </div>
               <div class="ppd-field">
                 <label>To</label>
