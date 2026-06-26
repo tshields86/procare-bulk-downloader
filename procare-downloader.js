@@ -28,9 +28,10 @@
         requestDelayMs: 300,    // Politeness delay between API/page requests.
         maxRetries: 3,          // Retries for real (non-429) errors.
         maxRateLimitWaits: 12,  // How many times to back off on HTTP 429 before giving up.
-        rateLimitBaseMs: 2000,  // Initial 429 backoff; doubles each time, capped below.
-        rateLimitMaxMs: 60000,  // Cap on a single 429 backoff wait.
-        maxPaceMs: 8000,        // Cap on the adaptive per-request spacing.
+        rateLimitBaseMs: 1500,  // Initial 429 backoff; doubles each time, capped below.
+        rateLimitMaxMs: 20000,  // Cap on a single 429 backoff wait.
+        maxPaceMs: 4000,        // Cap on the adaptive per-request spacing.
+        paceDecay: 0.85,        // Multiplier applied to the pace after each success (recovers fast).
     };
 
     // Shared run state. `nextSlot` / `paceMs` drive a global, adaptive request
@@ -115,8 +116,9 @@
                 continue;
             }
 
-            // Success: gently ease the pace back toward the baseline.
-            state.paceMs = Math.max(CONFIG.requestDelayMs, state.paceMs - 25);
+            // Success: ease the pace back toward the baseline quickly so one
+            // burst of rate limiting doesn't throttle the rest of the run.
+            state.paceMs = Math.max(CONFIG.requestDelayMs, state.paceMs * CONFIG.paceDecay);
             return res;
         }
     };
